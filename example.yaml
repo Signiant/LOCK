@@ -12,3 +12,11 @@
                   commands: 
                       - "sed -i '1s/.*/aws_access_key_id = <new_key_name>/' /credentials-folder/credentials"
                       - "sed -i '2s/.*/aws_secret_access_key = <new_key_secret>/' /credentials-folder/credentials"
+
+- iam_user2:
+    plugins:
+        - iam:
+           - get_new_key:
+           - store_key_secrets_manager:
+                secret_id: 'path/to/secret'
+                region: 'us-east-1'

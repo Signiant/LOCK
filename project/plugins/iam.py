@@ -491,6 +491,41 @@ def store_key_parameter_store(config_map, username, **key_args):
         )
 
 
+def store_key_secrets_manager(config_map, username, **key_args):
+    """Write the new key of the user into an existing AWS Secrets Manager secret.
+
+    Arguments: secret_id (required, a name or an ARN), region (default us-east-1), credential_profile,
+    value (optional template; <new_key_name> and <new_key_secret> are replaced).
+    The default value is 'Key Id: <id> Secret Key: <secret>', the same format as store_key_parameter_store.
+    """
+    secret_id = key_args.get("secret_id")
+    if secret_id is None:
+        logging.error(f"User {username}: store_key_secrets_manager needs a secret_id")
+        raise ValueError("store_key_secrets_manager needs a secret_id")
+    if values.DryRun is True:
+        logging.info(f"User {username}: Dry run: store_key_secrets_manager")
+        return
+    client = get_secretsmanager_client(config_map, **key_args)
+    if key_args.get("value") is not None:
+        secret_value = (
+            key_args.get("value")
+            .replace("<new_key_name>", values.access_keys[username][0])
+            .replace("<new_key_secret>", values.access_keys[username][1])
+        )
+    else:
+        secret_value = (
+            "Key Id: "
+            + values.access_keys[username][0]
+            + " Secret Key: "
+            + values.access_keys[username][1]
+        )
+    client.put_secret_value(SecretId=secret_id, SecretString=secret_value)
+    logging.info(
+        f"User {username}: key written to secret {secret_id} "
+        f"in the '{get_profile_label(key_args)}' account."
+    )
+
+
 def ecs_task_restart(config_map, username, **key_args):
     """
     restart all tasks in a service by finding the service and restart its tasks
@@ -554,6 +589,25 @@ def get_ssm_client(config_map, **key_args):
     else:
         return boto3.client(
             "ssm",
+            aws_access_key_id=config_map["Global"]["id"],
+            aws_secret_access_key=config_map["Global"]["secret"],
+            region_name=region_name,
+        )
+
+
+def get_secretsmanager_client(config_map, **key_args):
+    region_name = key_args.get("region", "us-east-1")
+
+    if key_args.get("credential_profile") is not None:
+        profile_name = key_args.get("credential_profile")
+        session = boto3.Session(profile_name=profile_name, region_name=region_name)
+        return session.client("secretsmanager")
+    elif values.profile is not None:
+        session = get_iam_session()
+        return session.client("secretsmanager", region_name=region_name)
+    else:
+        return boto3.client(
+            "secretsmanager",
             aws_access_key_id=config_map["Global"]["id"],
             aws_secret_access_key=config_map["Global"]["secret"],
             region_name=region_name,
