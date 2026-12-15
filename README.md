@@ -84,6 +84,20 @@ A typical key rotation scenario consists of deleting an old key and generating a
 
 In the `get_new_key` and `store_key_parameter_store` run from the IAM module, then the `ssh_server_command` is run from the SSH module.
 
+To keep the new key in AWS Secrets Manager instead of the parameter store, use `store_key_secrets_manager` from the IAM module. It writes `Key Id: <id> Secret Key: <secret>` into an existing secret with `put_secret_value`:
+
+```
+- iam_user1:
+    plugins:
+        - iam:
+           - get_new_key:
+           - store_key_secrets_manager:
+                secret_id: 'path/to/secret'   # required: a secret name or ARN
+                region: 'us-east-1'           # optional, default us-east-1
+                # credential_profile: ...     # optional, as for the other IAM functions
+                # value: 'id=<new_key_name> secret=<new_key_secret>'   # optional template
+```
+
 ```
 
 - iam_user1:
